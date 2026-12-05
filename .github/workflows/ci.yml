@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Download YOLOX nano (3.7 MB, checksum verified) so the real-model test runs too
+        run: uv run python -c "from peoplecount.models import model_path; print(model_path('nano'))"
+      - run: uv run pytest -q
+      - name: End to end on the sample video
+        run: |
+          bash scripts/sample_video.sh
+          uv run peoplecount samples/vtest.avi --model nano --line 0.45,0.30,0.62,0.78 --max-frames 200 --out out
+          test -s out/annotated.mp4 && cat out/summary.json
